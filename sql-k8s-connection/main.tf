@@ -37,7 +37,7 @@ resource "google_sql_database_instance" "this" {
 
     backup_configuration {
       binary_log_enabled             = can(regex("^MYSQL", var.database_version)) ? var.enable_backup : null
-      point_in_time_recovery_enabled = can(regex("^POSTGRES", var.database_version)) ? var.point_in_time_recovery_enabled : null
+      point_in_time_recovery_enabled = can(regex("^POSTGRES", var.database_version)) && var.enable_backup ? var.point_in_time_recovery_enabled : null
       enabled                        = var.enable_backup
       start_time                     = "02:00"
       location                       = var.region

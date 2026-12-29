@@ -94,7 +94,8 @@ variable "alert_policies" {
       alignment_period = string
     }))
   }))
-  default = []
+  default  = []
+  nullable = false
 }
 
 variable "authorized_networks" {
@@ -102,5 +103,6 @@ variable "authorized_networks" {
     net_name = string
     ip       = string
   }))
-  default = []
+  default  = []
+  nullable = false
 }
