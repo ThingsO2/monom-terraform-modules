@@ -13,3 +13,8 @@ output "database_name" {
 output "database_instance_private_ip" {
   value = google_sql_database_instance.this.private_ip_address
 }
+
+output "server_ca_cert" {
+  description = "PEM-encoded server CA certificate of the Cloud SQL instance"
+  value       = google_sql_database_instance.this.server_ca_cert[0].cert
+}
