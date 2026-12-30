@@ -1,5 +1,5 @@
----
-name: Release_call
+name: Release
+
 on:
   pull_request:
     branches:
@@ -7,7 +7,81 @@ on:
   push:
     branches:
       - main
+
+permissions:
+  contents: read
+
 jobs:
-  job:
-    uses: ThingsO2/monom-ci-workflows/.github/workflows/release-workflow.yaml@main
-    secrets: inherit
+  check:
+    name: "job / Check release"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "lts/Krypton"
+
+      - name: Verify Conventional Commits for semantic-release
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git checkout -B "$PR_BRANCH" "$HEAD_SHA"
+          npm install --no-audit --no-fund --no-save semantic-release@18 > /dev/null
+          node -e '
+            const fs = require("fs");
+            const p = "node_modules/semantic-release/index.js";
+            const src = fs.readFileSync(p, "utf8");
+            const target = "const {isCi, branch, prBranch, isPr} = context.envCi;";
+            const replacement = "const {isCi, branch, prBranch, isPr} = {isCi: false, branch: process.env.PR_BRANCH, prBranch: undefined, isPr: undefined};";
+            if (!src.includes(target)) {
+              throw new Error("Unexpected semantic-release index.js layout");
+            }
+            fs.writeFileSync(p, src.replace(target, replacement));
+          '
+          NEXT_TAG="$(npx semantic-release --repository-url "file://$PWD" -b "$PR_BRANCH" -p '@semantic-release/commit-analyzer' --dry-run --no-ci | grep -oiP 'the next release version is *\K.*' || true)"
+          if [ -z "$NEXT_TAG" ]; then
+            echo "::error::Commit messages do not follow Conventional/Angular Commit guidelines required to cut a release."
+            exit 1
+          fi
+          echo "Next semantic-release version: ${NEXT_TAG}"
+
+  release:
+    name: Generate release
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "lts/Krypton"
+
+      - name: Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.KINGKONG_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --no-save \
+            semantic-release@18 \
+            @semantic-release/commit-analyzer@9 \
+            @semantic-release/release-notes-generator@10 \
+            @semantic-release/github@8 > /dev/null
+          npx semantic-release

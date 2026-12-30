@@ -32,6 +32,16 @@ variable "database_tier" {
   default = "db-f1-micro"
 }
 
+variable "edition" {
+  type        = string
+  default     = null
+  description = "Cloud SQL edition: ENTERPRISE or ENTERPRISE_PLUS (requires google provider >= 5)"
+  validation {
+    condition     = var.edition == null || contains(["ENTERPRISE", "ENTERPRISE_PLUS"], coalesce(var.edition, "x"))
+    error_message = "Invalid edition. Expected ENTERPRISE or ENTERPRISE_PLUS."
+  }
+}
+
 variable "sql_database_name" {
   type = string
 }
@@ -41,9 +51,31 @@ variable "disk_type" {
   default = "PD_SSD"
 }
 
+variable "ipv4_enabled" {
+  type        = bool
+  default     = true # backwards compatible: current behaviour since v2.4.0
+  description = "Assign a public IPv4 address to the instance"
+}
+
+variable "ssl_mode" {
+  type        = string
+  default     = null # unset: provider/API default, no diff for existing instances
+  description = "ALLOW_UNENCRYPTED_AND_ENCRYPTED | ENCRYPTED_ONLY | TRUSTED_CLIENT_CERTIFICATE_REQUIRED (requires google provider >= 5)"
+  validation {
+    condition     = var.ssl_mode == null || contains(["ALLOW_UNENCRYPTED_AND_ENCRYPTED", "ENCRYPTED_ONLY", "TRUSTED_CLIENT_CERTIFICATE_REQUIRED"], coalesce(var.ssl_mode, "x"))
+    error_message = "Invalid ssl_mode."
+  }
+}
+
 variable "enable_backup" {
   type    = bool
   default = false
+}
+
+variable "point_in_time_recovery_enabled" {
+  type        = bool
+  default     = null # PostgreSQL / SQL Server only
+  description = "Enable point-in-time recovery (PostgreSQL)"
 }
 
 variable "deletion_protection" {
@@ -62,13 +94,15 @@ variable "alert_policies" {
       alignment_period = string
     }))
   }))
-  default = null
+  default  = []
+  nullable = false
 }
 
 variable "authorized_networks" {
   type = list(object({
     net_name = string
-    ip = string
+    ip       = string
   }))
-  default = null
+  default  = []
+  nullable = false
 }

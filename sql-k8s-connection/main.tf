@@ -16,11 +16,13 @@ resource "google_sql_database_instance" "this" {
   deletion_protection = var.deletion_protection
 
   settings {
-    tier = var.database_tier
+    tier    = var.database_tier
+    edition = var.edition
     ip_configuration {
-      ipv4_enabled    = true
+      ipv4_enabled    = var.ipv4_enabled
       private_network = var.network_id
-      
+      ssl_mode        = var.ssl_mode
+
       dynamic "authorized_networks" {
         for_each = var.authorized_networks
         iterator = authorized_networks
@@ -34,10 +36,11 @@ resource "google_sql_database_instance" "this" {
     disk_type = var.disk_type
 
     backup_configuration {
-      binary_log_enabled = var.enable_backup
-      enabled            = var.enable_backup
-      start_time         = "02:00"
-      location           = var.region
+      binary_log_enabled             = can(regex("^MYSQL", var.database_version)) ? var.enable_backup : null
+      point_in_time_recovery_enabled = can(regex("^POSTGRES", var.database_version)) && var.enable_backup ? var.point_in_time_recovery_enabled : null
+      enabled                        = var.enable_backup
+      start_time                     = "02:00"
+      location                       = var.region
       backup_retention_settings {
         retained_backups = 7
       }
