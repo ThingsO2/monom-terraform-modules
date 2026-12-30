@@ -18,18 +18,18 @@ jobs:
     if: github.event_name == 'pull_request'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          node-version: "lts/Krypton"
 
       - name: Verify Conventional Commits for semantic-release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -47,7 +47,7 @@ jobs:
             }
             fs.writeFileSync(p, src.replace(target, replacement));
           '
-          NEXT_TAG="$(npx semantic-release -b "$PR_BRANCH" -p '@semantic-release/commit-analyzer' --dry-run --no-ci | grep -oiP 'the next release version is *\K.*' || true)"
+          NEXT_TAG="$(npx semantic-release --repository-url "file://$PWD" -b "$PR_BRANCH" -p '@semantic-release/commit-analyzer' --dry-run --no-ci | grep -oiP 'the next release version is *\K.*' || true)"
           if [ -z "$NEXT_TAG" ]; then
             echo "::error::Commit messages do not follow Conventional/Angular Commit guidelines required to cut a release."
             exit 1
@@ -64,13 +64,24 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "lts/Krypton"
 
       - name: Semantic Release
-        uses: cycjimmy/semantic-release-action@v4
-        with:
-          semantic_version: 18
         env:
           GITHUB_TOKEN: ${{ secrets.KINGKONG_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --no-save \
+            semantic-release@18 \
+            @semantic-release/commit-analyzer@9 \
+            @semantic-release/release-notes-generator@10 \
+            @semantic-release/github@8 > /dev/null
+          npx semantic-release
